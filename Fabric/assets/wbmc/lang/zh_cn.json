@@ -1,0 +1,12 @@
+{
+  "key.wbmc.flight": "MC 空中施法或返回地面",
+  "key.wbmc.god": "切换至世界盒子",
+  "key.wbmc.cycle": "切换上帝力量",
+  "key.wbmc.strike": "施放上帝力量",
+  "key.wbmc.toggle": "开启或关闭本机联动",
+  "key.wbmc.center": "移动当前维度投影中心",
+  "category.wbmc": "世界盒子联动",
+  "block.wbmc.acid": "腐蚀性酸液",
+  "entity.wbmc.visitor": "世界盒子居民",
+  "key.wbmc.traits": "查看或编辑目标特质"
+}

@@ -1,0 +1,12 @@
+{
+  "key.wbmc.flight": "Local aerial powers",
+  "key.wbmc.god": "Switch to WorldBox",
+  "key.wbmc.cycle": "Select power",
+  "key.wbmc.strike": "Cast power",
+  "key.wbmc.toggle": "Toggle local bridge",
+  "key.wbmc.center": "Recenter this dimension",
+  "category.wbmc": "WorldBox",
+  "block.wbmc.acid": "Corrosive acid",
+  "entity.wbmc.visitor": "WorldBox visitor",
+  "key.wbmc.traits": "Inspect or edit traits"
+}
