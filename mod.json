@@ -1,0 +1,13 @@
+{
+  "name": "WorldBox MC Bridge",
+  "author": "kanazawa",
+  "version": "1.2.0",
+  "description": "MC 原版世界驱动的三维度地图、文明与灾难联动。本机双端 F8 启用。",
+  "iconPath": "icon.png",
+  "GUID": "yg.worldbox.mcbridge",
+  "RepoUrl": "https://github.com/jinzejia114514/worldbox-mc_bridge",
+  "targetGameBuild": 719,
+  "Dependencies": [],
+  "OptionalDependencies": [],
+  "UsePublicizedAssembly": true
+}
