@@ -61,6 +61,11 @@ final class Visuals {
                 }
                 return;
             }
+            if(u.model!=null&&u.model.rig()!=Bestiary.Rig.TITAN){
+                CreatureModels.render(u,delta,stack,out,light);
+                if(u==MinecraftClient.getInstance().targetedEntity)renderLabelIfPresent(u,u.getName(),stack,out,light,delta);
+                return;
+            }
             var p=s.images.get(u.getId());
             if(p!=null){
                 var f=views.computeIfAbsent(u.getId(),Frame::new);

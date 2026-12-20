@@ -52,15 +52,19 @@ final class Atlas {
             if(d!=1)return c.sampleHeightmap(Heightmap.Type.WORLD_SURFACE,x&15,z&15);
             // Find a floor with two blocks of headroom closest to the arrival stratum, not the Nether roof.
             int best=-1,score=200;
+            // Keep the painted floor selected in stacked Nether caverns.
+            int k=index(x,z),old=k<0?0:prev[k];
+            boolean marked=Terrain.mode(old)!=0;
+            int target=marked?MathHelper.clamp((old>>>20)-128,1,124):reference;
             var pos=new BlockPos.Mutable(x,0,z);
             int air=0;
             for(int y=126;y>=1;y--){
                 var state=c.getBlockState(pos.setY(y));
                 if(state.isAir()||state.isReplaceable()&&state.getFluidState().isEmpty()){air++;continue;}
                 if(air>=2 && !state.isOf(Blocks.BEDROCK)){
-                    int cost=Math.abs(y-reference)+(y>reference+3?8:0);
+                    int cost=Math.abs(y-target)+(!marked&&y>target+3?8:0);
                     if(cost<score){best=y;score=cost;}
-                    if(y<reference-6&&reference-y>score)break;
+                    if(y<target-6&&target-y>score)break;
                 }
                 air=0;
             }
@@ -75,7 +79,7 @@ final class Atlas {
             var chunk=world.getChunkManager().getWorldChunk(x>>4,z>>4);
             if(chunk==null)return 0;
             int y=ground(chunk,x,z),bottom=world.getBottomY();
-            return encode(chunk,x,y,z,true);
+            return Terrain.keep(this,x,z,encode(chunk,x,y,z,true));
         }
         int encode(WorldChunk chunk,int x,int y,int z,boolean surface){
             int bottom=world.getBottomY();
@@ -207,7 +211,7 @@ final class Atlas {
                 int end=Math.min(r.prev.length,i+32768);
                 for(;i<end;i++){
                     int v=in.readInt();
-                    if(v==0||v<0||((v>>16)&15)<1||((v>>16)&15)>12)continue;
+                    if(v==0||v<0||((v>>16)&15)<1||((v>>16)&15)>13)continue;
                     r.prev[i]=v;msg.n(i).n(v);count++;
                 }
                 if(msg.b.position()>2)link.send(msg);

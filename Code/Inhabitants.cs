@@ -13,7 +13,16 @@ namespace WbMcBridge {
             public Vector2 Aim,Now;public Chart Region;
             public bool Valid {get{return Unit!=null&&!Unit.isRekt()&&Unit.isAlive()&&Unit.asset!=null&&Unit.getData().id==Id&&Unit.asset.id.StartsWith("wbmc_",StringComparison.Ordinal);}}
         }
-        sealed class Visitor {public Actor Unit;public byte[] Sent;public int Cycle;}
+        sealed class Visitor {public Actor Unit;public byte[] Sent;public int Cycle;public double Attack=double.NaN;public bool Enlarged;}
+        static readonly System.Reflection.FieldInfo AttackTime=HarmonyLib.AccessTools.Field(typeof(Actor),"last_attack_timestamp");
+        static readonly System.Reflection.FieldInfo Flying=HarmonyLib.AccessTools.Field(typeof(Actor),"_flying");
+        static readonly System.Reflection.FieldInfo Sleeping=HarmonyLib.AccessTools.Field(typeof(Actor),"_has_status_sleeping");
+        static void Restore(long id,Visitor visitor){
+            var a=visitor.Unit;
+            if(!visitor.Enlarged||a==null||a.isRekt()||a.getData().id!=id||!Mathf.Approximately(a.current_scale.x,.45f))return;
+            float scale=.1f*a.getScaleMod();
+            a.current_scale=new Vector3(scale,scale,1);
+        }
         static readonly Dictionary<string,Sprite> Images=new Dictionary<string,Sprite>();
         static readonly Dictionary<int,Mirror> Mirrors=new Dictionary<int,Mirror>();
         static readonly Dictionary<long,Visitor> Natives=new Dictionary<long,Visitor>();
@@ -45,7 +54,7 @@ namespace WbMcBridge {
             a.kingdom_id_wild=type=="player"?"neutral":"neutral_animals";
             a.name_locale=type;
             a.base_stats["health"]=100;a.base_stats["damage"]=0;a.base_stats["speed"]=0;
-            a.base_stats["lifespan"]=10000;a.base_stats["scale"]=.1f;
+            a.base_stats["lifespan"]=10000;a.base_stats["scale"]=type=="minecraft:ender_dragon"?.2f:.1f;
             a.base_stats["mass"]=a.base_stats["size"]=1;
         }
         static Sprite marker;
@@ -66,9 +75,10 @@ namespace WbMcBridge {
                 int j=i*4;pixels[i]=new Color32(raw[j],raw[j+1],raw[j+2],raw[j+3]);if(raw[j+3]>15)visible++;
             }
             if(visible==0)return;
-            var icon=Resize(pixels,32,10);
+            int side=type=="minecraft:ender_dragon"?32:10;
+            var icon=Resize(pixels,32,side);
             Sprite old;if(Images.TryGetValue(type,out old)){old.texture.SetPixels32(icon);old.texture.Apply(false,false);}
-            else Images[type]=MakeSprite(icon,10);
+            else Images[type]=MakeSprite(icon,side);
             if(type=="player")Main.Log("player pixels="+visible);
         }
         static string TraitNames(Actor actor){
@@ -126,6 +136,7 @@ namespace WbMcBridge {
         }
         public static void Reset(bool clean){
             if(clean)foreach(int k in Mirrors.Keys.ToArray())Remove(k);
+            foreach(var pair in Natives)Restore(pair.Key,pair.Value);
             Mirrors.Clear();Natives.Clear();avatar=null;
         }
         public static void Correct(MapBox w,BinaryReader b){
@@ -171,6 +182,18 @@ namespace WbMcBridge {
                 var kingdom=civ?a.kingdom:null;
                 var alliance=kingdom==null?null:kingdom.getAlliance();
                 int flags=(enemy?1:0)|(civ?2:0)|(a.isKing()?4:0)|(flip?8:0);
+                if(a.isBaby())flags|=16;
+                if(a.position_height>.5f||(Flying!=null&&(bool)Flying.GetValue(a)))flags|=32;
+                if(AttackTime!=null){
+                    double now=(double)AttackTime.GetValue(a);
+                    if(!double.IsNaN(ent.Attack)&&now>ent.Attack)flags|=64;
+                    ent.Attack=now;
+                }
+                if(Sleeping!=null&&(bool)Sleeping.GetValue(a))flags|=128;
+                if((a.asset.id=="dragon"||a.asset.id=="zombie_dragon")&&a.current_scale.x>0&&a.current_scale.x<.45f){
+                    ent.Enlarged=true;
+                    a.current_scale=new Vector3(.45f,.45f,1);
+                }
                 Main.Link.Send(11,b=>{
                     b.Write((byte)r.D);b.Write(id);b.Write(pos.x-r.X);b.Write(r.Y+r.H-pos.y);
                     b.Write(a.getHealth());b.Write(a.getMaxHealth());b.Write(WbAccess.Stat(a,"damage"));b.Write(WbAccess.Stat(a,"armor"));
@@ -183,7 +206,7 @@ namespace WbMcBridge {
                 if(send)ent.Sent=image;
             }
             foreach(var key in Natives.Keys.Where(k=>Natives[k].Cycle!=cycle).ToArray()){
-                Natives.Remove(key);Main.Link.Send(14,b=>b.Write(key));
+                Restore(key,Natives[key]);Natives.Remove(key);Main.Link.Send(14,b=>b.Write(key));
             }
         }
         static Sprite MakeSprite(Color32[] colors, int size)

@@ -1,6 +1,7 @@
 package local.wbmc;
 
 import net.minecraft.entity.*;
+import net.minecraft.entity.data.*;
 import net.minecraft.entity.attribute.*;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.*;
@@ -15,6 +16,46 @@ import static net.minecraft.entity.attribute.EntityAttributes.*;
 // Native MC hit box, path finding, damage and aggro, with identity and civil simulation in WB.
 // Never serialized into chunks: no duplicate inhabitants after reload.
 final class WbUnit extends PathAwareEntity {
+    private static final TrackedData<String> FORM=DataTracker.registerData(WbUnit.class,TrackedDataHandlerRegistry.STRING);
+    private static final TrackedData<Byte> MOTION=DataTracker.registerData(WbUnit.class,TrackedDataHandlerRegistry.BYTE);
+    Bestiary model;
+    int poseBits;
+    int strikeStart=-100;
+    private static final TrackedData<Long> STRIKE=DataTracker.registerData(WbUnit.class,TrackedDataHandlerRegistry.LONG);
+    @Override public void swingHand(net.minecraft.util.Hand hand){
+        super.swingHand(hand);
+        if(!getWorld().isClient)dataTracker.set(STRIKE,getWorld().getTime());
+    }
+    @Override protected void initDataTracker(DataTracker.Builder b){
+        super.initDataTracker(b);b.add(FORM,"");b.add(MOTION,(byte)0);b.add(STRIKE,-1L);
+    }
+    void syncModel(int flags){
+        dataTracker.set(FORM,species);
+        dataTracker.set(MOTION,(byte)(flags&0xb4));
+        if((flags&64)!=0)swingHand(net.minecraft.util.Hand.MAIN_HAND);
+    }
+    @Override public void onTrackedDataSet(TrackedData<?> key){
+        super.onTrackedDataSet(key);
+        if(STRIKE.equals(key)&&getWorld().isClient){
+            long stamp=dataTracker.get(STRIKE);
+            if(stamp>=0 && stamp>=getWorld().getTime()-20)strikeStart=age;
+        }
+        if(FORM.equals(key)||MOTION.equals(key)){
+            int prior=poseBits;
+            poseBits=dataTracker.get(MOTION)&255;
+            if(FORM.equals(key))model=Bestiary.resolve(dataTracker.get(FORM));
+            if(FORM.equals(key)||((prior^poseBits)&16)!=0)calculateDimensions();
+        }
+    }
+    @Override protected EntityDimensions getBaseDimensions(EntityPose p){
+        if(model==null||model.rig()==Bestiary.Rig.TITAN)return super.getBaseDimensions(p);
+        float k=(poseBits&16)!=0?.63f:1;
+        return EntityDimensions.changing(model.width()*k,model.height()*k).withEyeHeight(model.height()*k*.77f);
+    }
+    @Override public Box getVisibilityBoundingBox(){
+        Box base=super.getVisibilityBoundingBox();
+        return model==null?base:base.expand((model.rig()==Bestiary.Rig.DRAGON?10:2)*getScale());
+    }
     long key;
     long validUntil,hold;
     double targetX,targetZ;
@@ -84,6 +125,19 @@ final class WbUnit extends PathAwareEntity {
             stat(GENERIC_SCALE,4.2);
             BridgeView.session.titans.walk(this,region,frame);
             return;
+        }
+        boolean flying=model!=null&&model.rig()==Bestiary.Rig.DRAGON&&(poseBits&32)!=0;
+        if(flying!=hasNoGravity())setNoGravity(flying);
+        if(flying){
+            int x=getBlockX(),z=getBlockZ();
+            if(region.loaded(x,z)){
+                double rise=region.topForMob(x,z)+4-getY();
+                setVelocity(getVelocity().x,MathHelper.clamp(rise*.18,-.32,.38),getVelocity().z);
+                fallDistance=0;
+            }
+        }
+        if((poseBits&128)!=0){
+            setTarget(null);getNavigation().stop();setVelocity(0,getVelocity().y,0);return;
         }
         footstep(w,frame);
         var foe=getTarget();

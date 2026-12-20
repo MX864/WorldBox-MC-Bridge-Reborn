@@ -27,10 +27,10 @@ namespace WbMcBridge {
             Debug.Log("[WbMcBridge] "+msg);
             try{if(path!=null)File.AppendAllText(path,DateTime.Now.ToString("HH:mm:ss")+" "+msg+Environment.NewLine);}catch{}
         }
-        static void Notify(string msg){info=msg;until=Time.realtimeSinceStartup+5;Log(msg);}
+        internal static void Notify(string msg){info=msg;until=Time.realtimeSinceStartup+5;Log(msg);}
         protected override void OnModLoad(){
             path=Path.Combine(GetDeclaration().FolderPath,"mod.log");
-            Log("1.2.0 MC authority. F8 to connect.");
+            Log("1.2.3-beta MC authority. F8 to connect.");
             var h=new Harmony("yg.worldbox.mcbridge.atlas");
             try{Atlas.Install(h);}catch(Exception e){Log("Tile renderer: "+e);}
             WbSpeedCap.Install();
@@ -56,10 +56,11 @@ namespace WbMcBridge {
             seed=MapBox.current_world_seed_id;units=world.units;
             Frontier.Reset();Atlas.Reset();Timers.Clear();Settlements.Set(false);book=false;
             show=true;background=Application.runInBackground;Application.runInBackground=true;
-            Link=new LocalLink(MapBox.width,MapBox.height);
+            Link=new LocalLink(MapBox.width,MapBox.height);Terrain.Start();
             Notify("正在连接 MC，地图将接收实际地表");return true;
         }
         static void Disconnect(){
+            Terrain.Stop();
             if(units!=null&&MapBox.instance!=null&&units==MapBox.instance.units&&seed==MapBox.current_world_seed_id)try{Frontier.Store();}catch(Exception e){Log("save failed "+e);}
             Frontier.Reset();
             if(Link!=null){Link.Dispose();Application.runInBackground=background;}
@@ -171,7 +172,7 @@ namespace WbMcBridge {
                 byte[] packet;
                 for(int i=0;i<340&&!Frontier.Loading&&Link.Incoming.TryDequeue(out packet);i++)Process(world,packet);
                 if(Frontier.Loading)return;
-                Frontier.Tick();Atlas.Paint(world);
+                Terrain.Flush();Frontier.Tick();Atlas.Paint(world);
                 Inhabitants.Tick(world);Settlements.Tick(world);
             }catch(Exception ex){Log("bridge exception "+ex);Disconnect();Notify("联动暂停，详见 mod.log");}
         }
@@ -184,7 +185,7 @@ namespace WbMcBridge {
             Chart r=Atlas.Maps[Atlas.Active];
             string where=r==null?"":NamesAt(r,r.PlayerX,r.PlayerZ)+"  Y "+r.PlayerY+(r.Near?"":"   F5 回到玩家");
             GUI.Box(new Rect(12,78,416,154),"");
-            GUI.Label(new Rect(24,81,396,25),"MC 1.2.0    "+(Time.realtimeSinceStartup<until?info:where),label);
+            GUI.Label(new Rect(24,81,396,25),"MC 1.2.3-beta    "+(Time.realtimeSinceStartup<until?info:where),label);
             GUI.Label(new Rect(24,105,398,25),"" +Frontier.Title+"     F6 返回 MC   F9 隐藏",label);
             GUI.Label(new Rect(24,129,398,25),"MC 单位 "+Inhabitants.Count+"    居民 "+Inhabitants.Visitors+"    待更新 "+Atlas.Pending+"    F8 断开",label);
             if(Active)Survey.Draw(label);
