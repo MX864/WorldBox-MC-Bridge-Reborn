@@ -49,7 +49,7 @@ $mapped="$Cache/mapped-$([Guid]::NewGuid().ToString('N')).jar"
 & "$Jdk/bin/java.exe" -Xmx2g -jar tiny.jar local.jar $mapped mappings/mappings.tiny named intermediary named.jar --ignoreConflicts
 if($LASTEXITCODE){throw "remap failed"}
 New-Item -ItemType Directory "$root/bin" -Force |Out-Null
-$dest=if($TestSource){"$Cache/test.jar"}else{"$root/bin/wbmc-1.2.0.jar"}
+$dest=if($TestSource){"$Cache/test.jar"}else{"$root/bin/wbmc-1.2.3-beta.jar"}
 if(!$TestSource -and ((& "$Jdk/bin/jar.exe" tf $mapped) -match 'QA\.class|net/minecraft/')){throw 'Unexpected test class'}
 Copy-Item $mapped $dest -Force
 "Built $dest"

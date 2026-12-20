@@ -41,7 +41,7 @@ namespace WbMcBridge {
             return null;
         }
         public static void Reset(){
-            Visible=false;Dirty.Clear();Array.Clear(Maps,0,3);
+            Terrain.Clear();Visible=false;Dirty.Clear();Array.Clear(Maps,0,3);
         }
         public static void Install(Harmony h){
             h.Patch(AccessTools.Method(typeof(WorldTilemap),"getVariation"),postfix:new HarmonyMethod(typeof(Atlas),nameof(TileArt)));
@@ -102,7 +102,19 @@ namespace WbMcBridge {
                 int x=r.X+c.K%r.W,y=r.Y+r.H-1-c.K/r.W;
                 var tile=world.GetTile(x,y);if(tile==null)continue;
                 int elevation=Height(kind,alt,r);
+                int mode=Terrain.Mode(v);
+                if(mode!=0)Terrain.Apply(tile,mode,elevation);
+                else ApplySurface(tile,kind,elevation,Terrain.Mode(c.Previous));
+                Mark(world,tile);
+                if(c.Previous!=0&&((c.Previous>>20)-(v>>20))>=4&&tile.building!=null&&!tile.building.isOnRemove()){
+                    var building=tile.building;
+                    if(building.current_tile==tile)WbAccess.Ruin(building);
+                }
+            }
+        }
+        static void ApplySurface(WorldTile tile,int kind,int elevation,int previous){
                 tile.Height=elevation;
+                if(previous>=10&&tile.top_type!=null&&tile.top_type.wall)MapAction.terraformTop(tile,null,false);
                 var main=kind==3?AssetManager.tiles.get("lava0"):AssetManager.tiles.getTypeByDepth(tile);
                 if(main!=null&&tile.main_type!=main)MapAction.terraformMain(tile,main,false);
                 if(kind>=5&&kind!=7&&kind!=11&&kind!=12&&elevation<199&&tile.top_type==null){
@@ -110,14 +122,10 @@ namespace WbMcBridge {
                     if(top!=null)MapAction.terraformTop(tile,top,false);
                 }
                 tile.Height=elevation;
-                tile.last_rendered_tile_type=null;
-                MapAction.makeTileChanged(tile);world.setTileDirty(tile);
-                if(c.Previous!=0&&((c.Previous>>20)-(v>>20))>=4&&tile.building!=null&&!tile.building.isOnRemove()){
-                    // Only the actual loss of support underneath a structure may ruin it.
-                    var building=tile.building;
-                    if(building.current_tile==tile)WbAccess.Ruin(building);
-                }
-            }
+        }
+        static void Mark(MapBox world,WorldTile tile){
+            tile.last_rendered_tile_type=null;
+            MapAction.makeTileChanged(tile);world.setTileDirty(tile);
         }
         public static int Height(int kind,int y,Chart r){
             if(kind==1)return 3;
@@ -130,7 +138,7 @@ namespace WbMcBridge {
         static int Pattern(WorldTile tile){
             if(!Visible||seed!=MapBox.current_world_seed_id||tile==null)return 0;
             Chart r=Find(tile.x,tile.y);if(r==null)return 0;
-            int k=r.Index(tile.x,tile.y),v=r.Values[k],refV=k>=r.W?r.Values[k-r.W]:0;
+            int k=r.Index(tile.x,tile.y),v=Terrain.Visual(r.Values[k]),refV=k>=r.W?r.Values[k-r.W]:0;
             int diff=refV==0?0:(v>>20)-(refV>>20);
             int band=diff>0?2:diff<0?0:1;
             if(((v>>16)&15)==1)band=1;

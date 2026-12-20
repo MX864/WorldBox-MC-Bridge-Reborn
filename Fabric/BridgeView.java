@@ -91,7 +91,7 @@ public final class BridgeView implements ClientModInitializer {
             })))));
             dispatcher.register(root);
         });
-        System.out.println("[WBMC] 1.2.0 integrated bridge ready. F8 to opt in.");
+        System.out.println("[WBMC] 1.2.3-beta integrated bridge ready. F8 to opt in.");
     }
     static void toggle(MinecraftServer server){
         if(live!=null){stop();message("已断开。");return;}
@@ -139,6 +139,7 @@ public final class BridgeView implements ClientModInitializer {
         final Survey survey;
         final Powers powers;
         final Titans titans=new Titans();
+        final Terrain terrain=new Terrain();
         final Towns towns;
         final ConcurrentMap<String,TraitBook.Entry> catalog=new ConcurrentHashMap<>();
         final Map<Long,WbUnit> units=new HashMap<>();
@@ -202,7 +203,7 @@ public final class BridgeView implements ClientModInitializer {
             if(!u.isAlive()||u.getWorld()!=r.world)return;
             u.validUntil=ticks+55;u.targetX=x;u.targetZ=z;
             u.hostile=(flags&1)!=0;u.civil=(flags&2)!=0;u.king=(flags&4)!=0;
-            u.society=shortText(kingdom);u.alliance=shortText(alliance);u.species=shortText(race);
+            u.society=shortText(kingdom);u.alliance=shortText(alliance);u.species=shortText(race);u.syncModel(flags);
             if(race.equals("crabzilla"))crabs.add(u.getId());
             u.state(hp,max,atk,armor,traits,shortText(name));
             if(m.left()==4096)images.put(u.getId(),new Picture(m.read(4096),(flags&8)!=0));
@@ -216,6 +217,8 @@ public final class BridgeView implements ClientModInitializer {
                 if(op==46){GodMode.window(m.l());continue;}
                 if(op==47){GodMode.returned();continue;}
                 if(atlas.waiting||!atlas.ready)continue;
+                if(op==52){terrain.undo(atlas,m);continue;}
+                if(op==51){terrain.receive(atlas,m);continue;}
                 if(op==50){titans.control(this,m);continue;}
                 if(op==42){atlas.request(m.n(),m.n());continue;}
                 if(op==43){if(m.n()==atlas.serial){var a=atlas.maps[atlas.dim];atlas.observe(a.west+m.n(),a.north+m.n());}continue;}
@@ -248,9 +251,10 @@ public final class BridgeView implements ClientModInitializer {
                 for(var u:units.values()){Traits.clear(u);u.discard();}
                 for(var e:mirrors.values())Traits.clear(e);
                 units.clear();images.clear();crabs.clear();titans.reset();fallen.clear();mirrors.clear();
-                towns.queue.clear();towns.watch.clear();survey.d=-1;survey.todo.clear();survey.last.clear();
+                terrain.clear();towns.queue.clear();towns.watch.clear();survey.d=-1;survey.todo.clear();survey.last.clear();
             }
             if(r==null){powers.tick();return;}
+            terrain.tick(r,link,ticks);
             survey.scan(p,ticks);
             if(ticks%2==1)mobs(p,r);
             if(ticks%10==0)Traits.tick();

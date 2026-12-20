@@ -1,7 +1,7 @@
 {
   "name": "WorldBox MC Bridge",
   "author": "kanazawa",
-  "version": "1.2.0",
+  "version": "1.2.3-beta",
   "description": "MC 原版世界驱动的三维度地图、文明与灾难联动。本机双端 F8 启用。",
   "iconPath": "icon.png",
   "GUID": "yg.worldbox.mcbridge",

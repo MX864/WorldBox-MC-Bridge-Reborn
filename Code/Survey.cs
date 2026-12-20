@@ -75,7 +75,7 @@ namespace WbMcBridge {
             }
             var pixels=new Color32[256];int prev=0;
             for(int i=0;i<256;i++){
-                int v=b.ReadInt32(),kind=(v>>16)&15,alt=v>>20;
+                int v=Terrain.Visual(b.ReadInt32()),kind=(v>>16)&15,alt=v>>20;
                 float f=layer==1?1f:i%16==0||prev==0?.92f:Mathf.Clamp(.92f+(alt-prev)*.07f,.58f,1.16f);
                 Color32 c=v==0||kind==1?new Color32(18,24,36,255):
                     new Color32((byte)Mathf.Min(255,(v>>11&31)*8.22f*f),(byte)Mathf.Min(255,(v>>5&63)*4.04f*f),(byte)Mathf.Min(255,(v&31)*8.22f*f),255);
@@ -93,7 +93,7 @@ namespace WbMcBridge {
                 cached.filterMode=FilterMode.Point;cached.wrapMode=TextureWrapMode.Clamp;
                 var pixels=new Color32[r.Values.Length];
                 for(int i=0;i<r.Values.Length;i++){
-                    int v=r.Values[i];
+                    int v=Terrain.Visual(r.Values[i]);
                     if(v!=0)pixels[(r.H-1-i/r.W)*r.W+i%r.W]=new Color32((byte)((v>>11&31)*7),(byte)((v>>5&63)*3.45f),(byte)((v&31)*7),255);
                 }
                 cached.SetPixels32(pixels);cached.Apply(false,true);
@@ -119,8 +119,9 @@ namespace WbMcBridge {
                 if(Button(77,195,54,"北"))Frontier.Travel(0,-1);
                 if(Button(135,195,54,"南"))Frontier.Travel(0,1);
                 if(Button(193,195,54,"东"))Frontier.Travel(1,0);
-                if(Button(251,195,87,"定位 F5",true))Frontier.Travel(0,0);
-                if(Button(342,195,76,"回 MC"))Frontier.Return();
+                if(Button(251,195,42,"F5",true))Frontier.Travel(0,0);
+                if(Button(297,195,62,"撤地形"))Terrain.Undo();
+                if(Button(363,195,55,"回MC"))Frontier.Return();
                 return;
             }
             float w=Screen.width/Scale-32,h=Screen.height/Scale-32;
